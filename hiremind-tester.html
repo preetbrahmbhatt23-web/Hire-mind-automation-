@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HireMind AI – Webhook Tester</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --surface: #ffffff;
+    --ink: #17202e;
+    --muted: #5b6678;
+    --line: #d9dfe8;
+    --accent: #1f5eff;
+    --accent-ink: #ffffff;
+    --ok: #12795a;
+    --ok-bg: #e2f5ee;
+    --err: #b42318;
+    --err-bg: #fdeceb;
+    --code-bg: #0f1724;
+    --code-ink: #dbe6f5;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1420; --surface: #161e2d; --ink: #e8edf5; --muted: #98a3b6; --line: #2a3447;
+      --accent: #6b97ff; --accent-ink: #0b1220; --ok: #5fd3aa; --ok-bg: #123428; --err: #ff8a80; --err-bg: #3a1a18;
+      --code-bg: #0a0f19; --code-ink: #dbe6f5; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+  header { padding: 28px 24px 0; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 70ch; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 16px; }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  label { display: block; font-size: 13px; font-weight: 500; margin: 0 0 4px; }
+  .hint { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], input[type=number], input[type=email], select, textarea {
+    width: 100%; padding: 9px 11px; font: inherit; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 6px;
+  }
+  textarea { min-height: 96px; resize: vertical; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, .tab:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px;
+  }
+  .conn { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  .modes { display: flex; gap: 14px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .modes label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; margin: 0; color: var(--ink); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .tab { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  .tab[aria-selected=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .fields .wide { grid-column: 1 / -1; }
+  .desc { color: var(--muted); font-size: 13px; margin: 0 0 14px; max-width: 75ch; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+  .check input { margin-top: 3px; }
+  button.send { margin-top: 16px; font: inherit; font-weight: 500; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button.send[disabled] { opacity: .6; cursor: progress; }
+  .result-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .badge { font: 500 13px "IBM Plex Mono", monospace; padding: 3px 9px; border-radius: 99px; }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); }
+  .badge.err { background: var(--err-bg); color: var(--err); }
+  .meta { color: var(--muted); font-size: 13px; }
+  pre { margin: 0; padding: 14px; background: var(--code-bg); color: var(--code-ink); border-radius: 8px; overflow: auto; max-height: 460px; font: 13px/1.55 "IBM Plex Mono", monospace; white-space: pre-wrap; word-break: break-word; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .help { color: var(--err); font-size: 13px; margin-top: 10px; }
+  @media (max-width: 720px) { .conn, .fields { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>HireMind AI webhook tester</h1>
+  <p>Open this file in your browser, paste your n8n webhook URL, and send requests to each action. For local testing only: your secret lives in this page, so don’t host it publicly.</p>
+</header>
+<main>
+  <section aria-labelledby="conn-h">
+    <h2 id="conn-h">Connection</h2>
+    <div class="conn">
+      <div>
+        <label for="url">Webhook URL <span class="hint">(paste the Test URL or Production URL from the HireMind Webhook node)</span></label>
+        <input id="url" type="text" placeholder="https://zexers.app.n8n.cloud/webhook-test/hiremind" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label for="secret">Secret <span class="hint">(Header Auth value)</span></label>
+        <input id="secret" type="password" placeholder="your secret" autocomplete="off">
+      </div>
+      <div>
+        <label for="hname">Header name <span class="hint">(as set in your n8n credential)</span></label>
+        <input id="hname" type="text" value="X-HireMind-Secret" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <div class="modes">
+      <span id="modeHint">Test URLs only work once after you click “Execute workflow” in n8n.</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="act-h">
+    <h2 id="act-h">Action</h2>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <p class="desc" id="desc"></p>
+    <div class="fields" id="fields"></div>
+    <button class="send" id="send" type="button">Send request</button>
+    <div class="note" id="note"></div>
+  </section>
+
+  <section aria-labelledby="res-h" aria-live="polite">
+    <h2 id="res-h">Response</h2>
+    <div id="result"><span class="meta">Nothing sent yet.</span></div>
+  </section>
+</main>
+
+<script>
+var ACTIONS = [
+  { id: 'create_job', label: 'Create job', desc: 'Saves a new job. Scoring weights default to skills 40, experience 25, projects 20, education 10, certifications 5.',
+    fields: [
+      { n: 'title', l: 'Job title', v: 'Python Developer' },
+      { n: 'department', l: 'Department', v: 'Technology' },
+      { n: 'description', l: 'Description', t: 'textarea', w: 1, v: 'Develop and maintain Python applications.' },
+      { n: 'required_skills', l: 'Required skills', h: 'comma separated', v: 'Python, SQL, REST API' },
+      { n: 'experience_required', l: 'Years of experience required', t: 'number', v: '1' },
+      { n: 'education', l: 'Education', w: 1, v: 'Relevant degree or equivalent skills' }
+    ] },
+  { id: 'apply', label: 'Apply', multipart: true, desc: 'Uploads a text-based PDF resume. Needs Ollama reachable from n8n. The job must exist and be active.',
+    fields: [
+      { n: 'job_id', l: 'Job ID', t: 'number', v: '1' },
+      { n: 'candidate_name', l: 'Candidate name', v: 'Asha Patel' },
+      { n: 'candidate_email', l: 'Candidate email', t: 'email', v: 'asha@example.com' },
+      { n: 'resume', l: 'Resume (PDF)', t: 'file' },
+      { n: 'ai_notice_acknowledged', l: 'The candidate has been told that AI assists screening and a human makes the final decision', t: 'checkbox', w: 1 }
+    ] },
+  { id: 'generate_interview', label: 'Generate interview', desc: 'Creates five tailored questions for an application. Calling it again returns the same questions.',
+    fields: [{ n: 'application_id', l: 'Application ID', t: 'number', v: '1' }] },
+  { id: 'submit_answer', label: 'Submit answer', desc: 'Scores one written answer. Each question can be answered once.',
+    fields: [
+      { n: 'application_id', l: 'Application ID', t: 'number', v: '1' },
+      { n: 'question_id', l: 'Question ID', v: 'Q001' },
+      { n: 'answer', l: 'Answer', t: 'textarea', w: 1, v: '' }
+    ] },
+  { id: 'dashboard', label: 'Dashboard', desc: 'Returns statistics, jobs and applications. All filters are optional.',
+    fields: [
+      { n: 'job_id', l: 'Filter by job ID', t: 'number' },
+      { n: 'status', l: 'Filter by status', h: 'e.g. Pending human review' },
+      { n: 'search', l: 'Search name, email or job' },
+      { n: 'min_score', l: 'Minimum screening score', t: 'number' },
+      { n: 'sort', l: 'Sort', t: 'select', o: ['', 'score_desc'] }
+    ] },
+  { id: 'recruiter_decision', label: 'Recruiter decision', desc: 'Records a human decision and updates the application status.',
+    fields: [
+      { n: 'application_id', l: 'Application ID', t: 'number', v: '1' },
+      { n: 'decision', l: 'Decision', t: 'select', o: ['shortlist', 'reject', 'request_another_interview', 'keep_under_review'] },
+      { n: 'reviewer_id', l: 'Reviewer ID', v: 'recruiter1' },
+      { n: 'reviewer_note', l: 'Reviewer note', t: 'textarea', w: 1 }
+    ] }
+];
+
+var current = ACTIONS[0];
+var $ = function (id) { return document.getElementById(id); };
+var urlEl = $('url');
+try { urlEl.value = localStorage.getItem('hiremind_url') || ''; } catch (e) {}
+
+function renderTabs() {
+  var box = $('tabs');
+  box.innerHTML = '';
+  ACTIONS.forEach(function (a) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'tab'; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', a.id === current.id ? 'true' : 'false');
+    b.textContent = a.label;
+    b.onclick = function () { current = a; renderTabs(); renderFields(); };
+    box.appendChild(b);
+  });
+}
+
+function renderFields() {
+  $('desc').textContent = current.desc;
+  var box = $('fields');
+  box.innerHTML = '';
+  current.fields.forEach(function (f) {
+    var wrap = document.createElement('div');
+    if (f.w) wrap.className = 'wide';
+    var id = 'f_' + f.n;
+    var input;
+    if (f.t === 'checkbox') {
+      var lab = document.createElement('label');
+      lab.className = 'check';
+      input = document.createElement('input'); input.type = 'checkbox'; input.id = id;
+      lab.appendChild(input); lab.appendChild(document.createTextNode(f.l));
+      wrap.appendChild(lab);
+    } else {
+      var l = document.createElement('label'); l.htmlFor = id; l.textContent = f.l + ' ';
+      if (f.h) { var s = document.createElement('span'); s.className = 'hint'; s.textContent = '(' + f.h + ')'; l.appendChild(s); }
+      wrap.appendChild(l);
+      if (f.t === 'textarea') { input = document.createElement('textarea'); }
+      else if (f.t === 'select') {
+        input = document.createElement('select');
+        f.o.forEach(function (o) { var op = document.createElement('option'); op.value = o; op.textContent = o || '(newest first)'; input.appendChild(op); });
+      } else { input = document.createElement('input'); input.type = f.t || 'text'; }
+      input.id = id;
+      if (f.v !== undefined && f.t !== 'file') input.value = f.v;
+      wrap.appendChild(input);
+    }
+    box.appendChild(wrap);
+  });
+  $('note').textContent = '';
+}
+
+function collect() {
+  var data = {};
+  current.fields.forEach(function (f) {
+    var el = $('f_' + f.n);
+    if (f.t === 'checkbox') { data[f.n] = el.checked; return; }
+    if (f.t === 'file') { data[f.n] = el.files[0] || null; return; }
+    var v = el.value.trim();
+    if (v === '') return;
+    if (f.t === 'number') { data[f.n] = Number(v); }
+    else if (f.n === 'required_skills') { data[f.n] = v.split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+    else { data[f.n] = v; }
+  });
+  return data;
+}
+
+function show(statusText, ok, meta, body) {
+  var r = $('result');
+  r.innerHTML = '';
+  var head = document.createElement('div'); head.className = 'result-head';
+  var b = document.createElement('span'); b.className = 'badge ' + (ok ? 'ok' : 'err'); b.textContent = statusText;
+  var m = document.createElement('span'); m.className = 'meta'; m.textContent = meta;
+  head.appendChild(b); head.appendChild(m); r.appendChild(head);
+  var pre = document.createElement('pre'); pre.textContent = body; r.appendChild(pre);
+}
+
+$('send').onclick = function () {
+  var url = urlEl.value.trim();
+  if (!url) { show('Missing URL', false, '', 'Paste your n8n webhook URL in the Connection section first.'); return; }
+  try { localStorage.setItem('hiremind_url', url); } catch (e) {}
+  var data = collect();
+  if (current.id === 'apply' && !data.resume) { show('Missing file', false, '', 'Choose a PDF resume to upload.'); return; }
+
+  var headers = {};
+  var secret = $('secret').value;
+  var hname = $('hname').value.trim() || 'X-HireMind-Secret';
+  if (secret) headers[hname] = secret;
+  var body;
+  if (current.multipart) {
+    body = new FormData();
+    body.append('action', current.id);
+    Object.keys(data).forEach(function (k) { if (data[k] !== null) body.append(k, data[k]); });
+  } else {
+    headers['Content-Type'] = 'application/json';
+    data.action = current.id;
+    body = JSON.stringify(data);
+  }
+
+  var btn = $('send');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  var t0 = Date.now();
+  fetch(url, { method: 'POST', headers: headers, body: body })
+    .then(function (res) {
+      return res.text().then(function (txt) {
+        var pretty = txt;
+        try { pretty = JSON.stringify(JSON.parse(txt), null, 2); } catch (e) {}
+        var hint = '';
+        if (res.status === 404) hint = '\n\nA 404 on a Test URL usually means the workflow is not listening. Click “Execute workflow” in n8n, then send again.';
+        if (res.status === 403) hint = '\n\nThe secret or header name does not match the Header Auth credential in n8n.';
+        show(res.status + ' ' + (res.statusText || ''), res.ok, (Date.now() - t0) + ' ms', (pretty || '(empty response)') + hint);
+      });
+    })
+    .catch(function (err) {
+      show('Request failed', false, '', 'The browser could not reach the webhook: ' + err.message + '\n\nCheck that the URL is correct and complete, that you have an internet connection, and that the workflow is listening (Execute workflow for a Test URL, or Publish for a Production URL).');
+    })
+    .then(function () { btn.disabled = false; btn.textContent = 'Send request'; });
+};
+
+renderTabs();
+renderFields();
+</script>
+</body>
+</html>
